@@ -42,7 +42,9 @@ homebrew_casks:
     hooks:
       post:
         install: |
-          system "/usr/bin/xattr", "-dr", "com.apple.quarantine", "{{ printf "{{ %q }}" "{{staged_path}}" }}/tdocker"
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/tdocker"]
+          end
 
 nfpms:
   - maintainer: Grzegorz Piwowarek <gpiwowarek@gmail.com>
