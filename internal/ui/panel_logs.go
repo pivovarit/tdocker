@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/pivovarit/tdocker/internal/docker"
 )
@@ -21,6 +22,7 @@ type logsState struct {
 	searching      bool
 	searchQuery    string
 	timestamps     bool
+	wrap           bool
 	grepMode       bool
 	isCompose      bool
 	composeProject string
@@ -76,6 +78,73 @@ func (m App) logsFiltered() []string {
 	return out
 }
 
+const logsIndent = 2
+
+type logsRow struct {
+	ts     string
+	indent int
+	text   string
+}
+
+func (m App) logsViewHeight() int { return m.logsPanelHeight() - 2 }
+
+func (m App) logsRows() []logsRow {
+	lines := m.logsFiltered()
+	width := m.width - logsIndent
+	rows := make([]logsRow, 0, len(lines))
+	for _, line := range lines {
+		ts, text := "", line
+		if m.logs.timestamps {
+			if t, rest, ok := strings.Cut(line, " "); ok {
+				ts, text = t, rest
+			}
+		}
+		prefix := 0
+		if ts != "" {
+			prefix = ansi.StringWidth(ts) + 1
+		}
+		avail := width - prefix
+		if width <= 0 || avail <= 0 {
+			rows = append(rows, logsRow{ts: ts, text: text})
+			continue
+		}
+		if !m.logs.wrap {
+			rows = append(rows, logsRow{ts: ts, text: ansi.Truncate(text, avail, "…")})
+			continue
+		}
+		indent := prefix
+		if avail < 10 {
+			indent = 0
+		}
+		parts := strings.Split(ansi.Wrap(text, avail, ""), "\n")
+		rows = append(rows, logsRow{ts: ts, text: parts[0]})
+		for _, p := range parts[1:] {
+			rows = append(rows, logsRow{indent: indent, text: p})
+		}
+	}
+	return rows
+}
+
+func (m App) logsScrollToBottom() App {
+	m.logs.scroll.offset = max(0, len(m.logsRows())-m.logsViewHeight())
+	return m
+}
+
+func (m App) logsFollowTail() App {
+	if m.logs.scroll.autoScroll {
+		return m.logsScrollToBottom()
+	}
+	return m
+}
+
+func (m App) logsClampScroll() App {
+	if m.logs.scroll.autoScroll {
+		return m.logsScrollToBottom()
+	}
+	m.logs.scroll.offset = min(m.logs.scroll.offset, max(0, len(m.logsRows())-m.logsViewHeight()))
+	return m
+}
+
 func (m App) handleLogsKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.logs.searching {
 		return m.handleLogsSearchKey(msg)
@@ -84,19 +153,10 @@ func (m App) handleLogsKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.logs.grepMode = !m.logs.grepMode
 		return m.restartLogs()
 	}
-	lines := m.logsFiltered()
 	switch msg.Code {
 	case tea.KeyEsc:
 		if m.logs.searchQuery != "" {
-			wasGrep := m.logs.grepMode
-			m.logs.searchQuery = ""
-			m.logs.grepMode = false
-			m.logs.scroll = scrollState{autoScroll: true}
-			if wasGrep {
-				return m.restartLogs()
-			}
-			m.logs.scroll.offset = max(0, len(m.logs.lines)-(m.logsPanelHeight()-2))
-			return m, nil
+			return m.clearLogsSearch()
 		}
 		m = m.closeLogs()
 	case 'l':
@@ -111,10 +171,24 @@ func (m App) handleLogsKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.logs.timestamps = !m.logs.timestamps
 			return m.restartLogs()
 		}
+	case 'w':
+		m.logs.wrap = !m.logs.wrap
+		m = m.logsClampScroll()
 	default:
-		m.logs.scroll, _ = m.logs.scroll.handleKey(msg, len(lines), m.logsPanelHeight()-2)
+		m.logs.scroll, _ = m.logs.scroll.handleKey(msg, len(m.logsRows()), m.logsViewHeight())
 	}
 	return m, nil
+}
+
+func (m App) clearLogsSearch() (tea.Model, tea.Cmd) {
+	wasGrep := m.logs.grepMode
+	m.logs.searchQuery = ""
+	m.logs.grepMode = false
+	m.logs.scroll = scrollState{autoScroll: true}
+	if wasGrep {
+		return m.restartLogs()
+	}
+	return m.logsScrollToBottom(), nil
 }
 
 func (m App) confirmLogsSearch() App {
@@ -131,7 +205,7 @@ func (m App) handleLogsSearchKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.logs.searching = false
 		m.logs.searchQuery = ""
 		m.logs.scroll = scrollState{autoScroll: true}
-		m.logs.scroll.offset = max(0, len(m.logs.lines)-(m.logsPanelHeight()-2))
+		m = m.logsScrollToBottom()
 	case tea.KeyEnter:
 		m = m.confirmLogsSearch()
 	case tea.KeyBackspace:
@@ -182,6 +256,9 @@ func (m App) renderLogsPanel() string {
 	if m.logs.timestamps {
 		logsModeLabel += " (timestamps)"
 	}
+	if m.logs.wrap {
+		logsModeLabel += " (wrap)"
+	}
 	composeLabel := ""
 	if m.logs.isCompose {
 		composeLabel = " (compose)"
@@ -198,24 +275,19 @@ func (m App) renderLogsPanel() string {
 		}
 		searchLabel += "]"
 	}
-	lines := m.logsFiltered()
+	rows := m.logsRows()
 	query := m.logs.searchQuery
 	return m.renderPanel(" Logs: "+m.logs.container+composeLabel+logsModeLabel+searchLabel, func(b *strings.Builder) {
-		maxLines := m.logsPanelHeight() - 2
-		start := m.logs.scroll.offset
-		end := start + maxLines
-		if end > len(lines) {
-			end = len(lines)
-		}
-		for _, line := range lines[start:end] {
-			if m.logs.timestamps {
-				if ts, rest, ok := strings.Cut(line, " "); ok {
-					b.WriteString(logsTimestampStyle.Render("  "+ts) + " " + highlightMatches(rest, query))
-				} else {
-					b.WriteString(highlightMatches("  "+line, query))
-				}
-			} else {
-				b.WriteString(highlightMatches("  "+line, query))
+		maxLines := m.logsViewHeight()
+		start := min(m.logs.scroll.offset, len(rows))
+		end := min(start+maxLines, len(rows))
+		pad := strings.Repeat(" ", logsIndent)
+		for _, row := range rows[start:end] {
+			switch {
+			case row.ts != "":
+				b.WriteString(logsTimestampStyle.Render(pad+row.ts) + " " + highlightMatches(row.text, query))
+			default:
+				b.WriteString(highlightMatches(pad+strings.Repeat(" ", row.indent)+row.text, query))
 			}
 			b.WriteString("\n")
 		}
