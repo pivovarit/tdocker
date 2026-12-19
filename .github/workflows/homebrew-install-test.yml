@@ -5,8 +5,15 @@ on:
 
 jobs:
   brew-install:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     steps:
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@main
+
       - name: Install from tap
         run: brew install pivovarit/tap/tdocker
 
