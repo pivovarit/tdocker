@@ -30,17 +30,21 @@ archives:
 checksum:
   name_template: "checksums.txt"
 
-brews:
+homebrew_casks:
   - ids:
       - tar
     repository:
       owner: pivovarit
       name: homebrew-tap
       token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
-    directory: Formula
     description: "Minimalistic TUI for Docker"
     homepage: "https://github.com/pivovarit/tdocker"
-    license: "MIT"
+    hooks:
+      post:
+        install: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/tdocker"]
+          end
 
 nfpms:
   - maintainer: Grzegorz Piwowarek <gpiwowarek@gmail.com>
