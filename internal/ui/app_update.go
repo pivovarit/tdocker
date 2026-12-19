@@ -81,6 +81,9 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 		m = m.rebuildTable(m.currentSelectedID())
+		if m.logs.visible {
+			m = m.logsClampScroll()
+		}
 		return m, nil
 
 	case tea.KeyPressMsg:
@@ -102,15 +105,7 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case m.logs.searching:
 				return m.handleLogsKey(msg)
 			case m.logs.visible && m.logs.searchQuery != "":
-				wasGrep := m.logs.grepMode
-				m.logs.searchQuery = ""
-				m.logs.grepMode = false
-				m.logs.scroll = scrollState{autoScroll: true}
-				if wasGrep {
-					return m.restartLogs()
-				}
-				m.logs.scroll.offset = max(0, len(m.logs.lines)-(m.logsPanelHeight()-2))
-				return m, nil
+				return m.clearLogsSearch()
 			case m.logs.visible:
 				m = m.closeLogs()
 				return m, nil
@@ -276,10 +271,7 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.logs.lines = append(m.logs.lines, msg.Line)
-		if m.logs.scroll.autoScroll {
-			filtered := m.logsFiltered()
-			m.logs.scroll.offset = max(0, len(filtered)-(m.logsPanelHeight()-2))
-		}
+		m = m.logsFollowTail()
 		return m, msg.Next
 
 	case docker.LogsEndMsg:

@@ -110,6 +110,7 @@ Clipboard integration is supported on macOS (`pbcopy`), Windows (`clip`), Linux/
 - **Inline details** - press `→` on any container to expand port bindings and network info as navigable rows inline; `←` collapses them
 - **Compose groups** - `→` and `←` also expand and collapse Compose project groups
 - **Auto-scroll in logs** - logs auto-scroll as new lines arrive; scroll up to pause, scroll back to the bottom to resume
+- **Wrap long log lines** - press `w` in the logs panel to toggle line wrapping; when off, long lines are truncated with `…`
 - **Smart actions** - `S` stops running containers and starts stopped ones; `R` restarts running containers and starts stopped ones
 - **Shell detection** - `e` auto-detects available shells; for distroless/scratch images, use `x` (docker debug) instead
 - **`i` vs `I`** - `i` shows the classic inspect summary (image, env, ports, mounts); `I` opens the diagnostic panel with container state, recent events, log tail, and healthcheck results

@@ -333,6 +333,7 @@ func helpBarLogs(searchQuery string, grepMode, grepSupported bool) string {
 			searchHint +
 			keyStyle.Render("f") + " toggle all · " +
 			keyStyle.Render("T") + " timestamps · " +
+			keyStyle.Render("w") + " wrap · " +
 			keyStyle.Render("l") + " close · " +
 			keyStyle.Render("q") + " close",
 	)
