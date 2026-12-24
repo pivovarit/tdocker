@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -222,6 +223,34 @@ func TestDiagnosticPanel_LiveEventMatchesFullContainerID(t *testing.T) {
 	}
 	if !got.pendingRefresh {
 		t.Error("want container list refresh scheduled as well")
+	}
+}
+
+func TestDiagnosticPanel_ExecEventsIgnored(t *testing.T) {
+	event := func(action string) docker.Event {
+		return docker.Event{Type: "container", Action: action, Actor: docker.EventActor{ID: "abc"}}
+	}
+	execEvents := []docker.Event{event("exec_create: /bin/sh -c true"), event("exec_start: /bin/sh -c true"), event("exec_die")}
+
+	app := newWithClient(newStubClient(), "test")
+	app.diagnostic.visible = true
+	app.diagnostic.containerID = "abc"
+
+	backfill := []docker.Event{event("oom")}
+	for range diagnosticEventsMax {
+		backfill = append(backfill, execEvents...)
+	}
+	app = update(app, docker.ContainerEventsMsg{ContainerID: "abc", Events: backfill})
+	for _, ev := range append(execEvents, event("die")) {
+		app = update(app, docker.EventLineMsg{Event: ev, Gen: app.bgEventsGen})
+	}
+
+	var got []string
+	for _, ev := range app.diagnostic.events {
+		got = append(got, ev.Action)
+	}
+	if want := []string{"oom", "die"}; !slices.Equal(got, want) {
+		t.Errorf("want events %v, got %d: %v", want, len(got), got[:min(len(got), 5)])
 	}
 }
 
