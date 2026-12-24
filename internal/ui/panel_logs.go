@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"regexp"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -229,23 +230,23 @@ func highlightMatches(s, query string) string {
 	if query == "" {
 		return logsLineStyle.Render(s)
 	}
-	lower := strings.ToLower(s)
-	q := strings.ToLower(query)
+	// Matching on strings.ToLower(s) would yield offsets that don't apply to s,
+	// as lowercasing can change the byte length of a character.
+	re, err := regexp.Compile("(?i)" + regexp.QuoteMeta(query))
+	if err != nil {
+		return logsLineStyle.Render(s)
+	}
 	var b strings.Builder
 	pos := 0
-	for {
-		idx := strings.Index(lower[pos:], q)
-		if idx < 0 {
-			b.WriteString(logsLineStyle.Render(s[pos:]))
-			return b.String()
+	for _, match := range re.FindAllStringIndex(s, -1) {
+		if match[0] > pos {
+			b.WriteString(logsLineStyle.Render(s[pos:match[0]]))
 		}
-		abs := pos + idx
-		if abs > pos {
-			b.WriteString(logsLineStyle.Render(s[pos:abs]))
-		}
-		b.WriteString(logsHighlightStyle.Render(s[abs : abs+len(q)]))
-		pos = abs + len(q)
+		b.WriteString(logsHighlightStyle.Render(s[match[0]:match[1]]))
+		pos = match[1]
 	}
+	b.WriteString(logsLineStyle.Render(s[pos:]))
+	return b.String()
 }
 
 func (m App) renderLogsPanel() string {
