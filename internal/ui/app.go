@@ -54,7 +54,6 @@ const (
 type operationState struct {
 	kind    Operation
 	visible bool
-	gen     int
 	action  string
 	id      string
 	name    string
@@ -93,6 +92,7 @@ type App struct {
 	expandedContainers map[string]*docker.InspectData
 
 	op     operationState
+	opGen  int
 	fetch  fetchState
 	rename renameState
 
