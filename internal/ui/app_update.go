@@ -447,7 +447,7 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.gen != m.bgEventsGen {
 			return m, nil
 		}
-		return m, m.client.StartEvents(m.ctx, m.bgEventsGen)
+		return m, m.client.StartEvents(m.bgCtx, m.bgEventsGen)
 
 	case docker.StatsLineMsg:
 		if msg.Gen != m.bgStatsGen {
@@ -505,7 +505,7 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.gen != m.bgStatsGen {
 			return m, nil
 		}
-		return m, m.client.StartAllStats(m.ctx, m.bgStatsGen)
+		return m, m.client.StartAllStats(m.bgCtx, m.bgStatsGen)
 
 	case docker.GrepSupportMsg:
 		m.grepSupported = msg.Available
@@ -523,8 +523,18 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.err = nil
+		// Running docker processes stay connected to the previous context.
+		m = m.resetBgContext()
+		m.bgStatsGen++
+		m.bgEventsGen++
+		m.inlineStats = map[string]docker.StatsEntry{}
 		m, fetchCmd := m.startFetch()
-		return m, tea.Batch(fetchCmd, m.client.FetchContexts())
+		return m, tea.Batch(
+			fetchCmd,
+			m.client.FetchContexts(),
+			m.client.StartAllStats(m.bgCtx, m.bgStatsGen),
+			m.client.StartEvents(m.bgCtx, m.bgEventsGen),
+		)
 	}
 
 	var cmd tea.Cmd
