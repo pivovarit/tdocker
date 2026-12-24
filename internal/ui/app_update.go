@@ -10,8 +10,6 @@ import (
 	"github.com/pivovarit/tdocker/internal/docker"
 )
 
-const diagnosticEventsMax = 200
-
 func isContainerLifecycleEvent(ev docker.Event) bool {
 	if ev.Type != "container" {
 		return false
@@ -326,11 +324,8 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m = m.rebuildDiagnosticLines()
 			return m, nil
 		}
-		m.diagnostic.events = msg.Events
+		m.diagnostic.events = appendDiagnosticEvents(nil, msg.Events...)
 		m.diagnostic.eventsErr = nil
-		if len(m.diagnostic.events) > diagnosticEventsMax {
-			m.diagnostic.events = m.diagnostic.events[len(m.diagnostic.events)-diagnosticEventsMax:]
-		}
 		m = m.rebuildDiagnosticLines()
 		return m, nil
 
@@ -388,10 +383,7 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		var inspectCmd tea.Cmd
 		// docker ps reports short IDs, docker events full ones.
 		if m.diagnostic.visible && strings.HasPrefix(msg.Event.Actor.ID, m.diagnostic.containerID) {
-			m.diagnostic.events = append(m.diagnostic.events, msg.Event)
-			if len(m.diagnostic.events) > diagnosticEventsMax {
-				m.diagnostic.events = m.diagnostic.events[len(m.diagnostic.events)-diagnosticEventsMax:]
-			}
+			m.diagnostic.events = appendDiagnosticEvents(m.diagnostic.events, msg.Event)
 			m = m.rebuildDiagnosticLines()
 			// Health events carry the result, e.g. "health_status: healthy".
 			action, _, _ := strings.Cut(msg.Event.Action, ":")
