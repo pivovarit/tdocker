@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/pivovarit/tdocker/internal/docker"
 )
 
@@ -430,6 +431,26 @@ func TestView_ErrorState(t *testing.T) {
 	out := m.View().Content
 	if !strings.Contains(out, "something went wrong") {
 		t.Errorf("want error message in view, got:\n%s", out)
+	}
+}
+
+func TestView_FailedSlowFetchShowsError(t *testing.T) {
+	m := viewApp()
+	m.fetch.loading = true
+	for _, msg := range []tea.Msg{
+		fetchTimerTickMsg{},
+		fetchSlowMsg{gen: m.fetch.gen},
+		docker.ErrMsg{Err: errSentinel("daemon is down")},
+	} {
+		next, _ := m.Update(msg)
+		m = next.(App)
+	}
+	out := m.View().Content
+	if !strings.Contains(out, "daemon is down") {
+		t.Errorf("want error message in view, got:\n%s", out)
+	}
+	if strings.Contains(out, "Fetching") {
+		t.Errorf("want no loading message after the fetch failed, got:\n%s", out)
 	}
 }
 

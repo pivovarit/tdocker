@@ -219,6 +219,8 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case docker.ErrMsg:
 		m.err = msg.Err
 		m.fetch.loading = false
+		m.fetch.visible = false
+		m.fetch.slow = false
 		return m, nil
 
 	case docker.StopMsg, docker.StartMsg, docker.RestartMsg,
