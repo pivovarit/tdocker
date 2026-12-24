@@ -178,7 +178,7 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case opDisplayMsg:
-		if msg.gen == m.op.gen && m.op.kind != OpNone && m.op.kind != OpConfirming {
+		if msg.gen == m.opGen && m.op.kind != OpNone && m.op.kind != OpConfirming {
 			m.op.visible = true
 		}
 		return m, nil
@@ -194,7 +194,7 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case opSlowMsg:
-		if msg.gen == m.op.gen && m.op.kind != OpNone && m.op.kind != OpConfirming {
+		if msg.gen == m.opGen && m.op.kind != OpNone && m.op.kind != OpConfirming {
 			m.warnMsg = "Docker is taking a long time to respond…"
 		}
 		return m, nil
@@ -228,6 +228,7 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case docker.DeleteMsg:
 		m.op = operationState{}
+		m.warnMsg = ""
 		if msg.Err != nil {
 			m.err = msg.Err
 			return m, nil
