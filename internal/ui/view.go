@@ -243,6 +243,8 @@ var opLabels = map[Operation]string{
 	OpStarting:   "Starting container…",
 	OpRestarting: "Restarting container…",
 	OpDeleting:   "Deleting container…",
+	OpPausing:    "Pausing container…",
+	OpUnpausing:  "Unpausing container…",
 	OpRenaming:   "Renaming container…",
 }
 
@@ -257,6 +259,9 @@ func (m App) helpBar(filtered []docker.Container) string {
 		return helpBarHelp()
 	case m.op.visible:
 		if label, ok := opLabels[m.op.kind]; ok {
+			if m.warnMsg != "" {
+				label += "  ⚠ " + m.warnMsg
+			}
 			return confirmStyle.Render("  " + label)
 		}
 	case m.events.visible:
