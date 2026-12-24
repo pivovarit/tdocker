@@ -320,6 +320,8 @@ func (m App) rebuildDiagnosticLines() App {
 		docker.Container{Names: m.diagnostic.container, ID: m.diagnostic.containerID},
 		m.diagnostic.data, m.diagnostic.events, m.diagnostic.eventsErr, m.diagnostic.logs, m.width, time.Now(),
 	)
+	maxOffset := max(0, len(m.diagnostic.lines)-(m.diagnosticPanelHeight()-2))
+	m.diagnostic.scroll.offset = min(m.diagnostic.scroll.offset, maxOffset)
 	return m
 }
 
