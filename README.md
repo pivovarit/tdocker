@@ -68,7 +68,7 @@ git clone https://github.com/pivovarit/tdocker && cd tdocker && go run .
 
 | Environment | Details |
 |-------------|---------|
-| macOS | 26.3 (Sequoia), arm64 (Apple Silicon), Docker Desktop 29.2.1 |
+| macOS | 26.3 (Tahoe), arm64 (Apple Silicon), Docker Desktop 29.2.1 |
 | Linux | Ubuntu (CI), unit + Testcontainers integration tests on every push |
 | Go | 1.26 |
 
@@ -91,6 +91,7 @@ Clipboard integration is supported on macOS (`pbcopy`), Windows (`clip`), Linux/
 | `i` | Inspect container (image, env, ports, mounts, networks) |
 | `I` | Diagnose container (state, events, logs, health, config) |
 | `t` | Show stats |
+| `T` | Toggle CPU / memory columns |
 | `v` | Stream Docker events |
 | `c` | Copy container ID to clipboard |
 | `S` | Start / Stop (toggles by state) |

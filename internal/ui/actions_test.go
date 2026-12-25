@@ -255,3 +255,36 @@ func confirming(action string, c docker.Container) App {
 	m.op = operationState{kind: OpConfirming, action: action, id: c.ID, name: c.Names}
 	return m
 }
+
+func TestUpdate_ActiveStatesOfferStopAndRestart(t *testing.T) {
+	const project = "shop"
+	for _, state := range []string{docker.StateRunning, docker.StatePaused, docker.StateRestarting} {
+		single := docker.Container{ID: "abc", Names: "web", State: state}
+		member := single
+		member.Labels = docker.Labels{"com.docker.compose.project": project}
+
+		for _, tc := range []struct {
+			name      string
+			container docker.Container
+			collapsed bool
+			key, want string
+		}{
+			{"container stop", single, false, "S", "stop"},
+			{"container restart", single, false, "R", "restart"},
+			{"compose stop", member, true, "S", "compose-stop"},
+			{"compose restart", member, true, "R", "compose-restart"},
+		} {
+			t.Run(state+" "+tc.name, func(t *testing.T) {
+				m := modelWithSorted([]docker.Container{tc.container})
+				if tc.collapsed {
+					m.collapsedProjects[project] = true
+					m = m.rebuildTable("")
+				}
+				next, _ := m.Update(runeKey(tc.key))
+				if got := next.(App).op.action; got != tc.want {
+					t.Errorf("want action %q, got %q", tc.want, got)
+				}
+			})
+		}
+	}
+}
