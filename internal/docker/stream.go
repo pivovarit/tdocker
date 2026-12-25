@@ -10,6 +10,18 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
+const maxStreamLine = 1 << 20
+
+// scanLongLines is bufio.ScanLines, except that a line longer than
+// maxStreamLine is split into chunks instead of failing the scan.
+func scanLongLines(data []byte, atEOF bool) (int, []byte, error) {
+	advance, token, err := bufio.ScanLines(data, atEOF)
+	if advance == 0 && token == nil && err == nil && len(data) >= maxStreamLine {
+		return maxStreamLine, data[:maxStreamLine], nil
+	}
+	return advance, token, err
+}
+
 func streamCmd(
 	ctx context.Context,
 	cmd *exec.Cmd,
@@ -38,6 +50,8 @@ func streamCmd(
 	}()
 
 	scanner := bufio.NewScanner(pr)
+	scanner.Buffer(nil, maxStreamLine)
+	scanner.Split(scanLongLines)
 
 	var readNext tea.Cmd
 	readNext = func() tea.Msg {
