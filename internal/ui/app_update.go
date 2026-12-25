@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -384,19 +385,19 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.Gen != m.bgEventsGen {
 			return m, msg.Next
 		}
-		if m.diagnostic.visible && msg.Event.Actor.ID == m.diagnostic.containerID {
+		var inspectCmd tea.Cmd
+		// docker ps reports short IDs, docker events full ones.
+		if m.diagnostic.visible && strings.HasPrefix(msg.Event.Actor.ID, m.diagnostic.containerID) {
 			m.diagnostic.events = append(m.diagnostic.events, msg.Event)
 			if len(m.diagnostic.events) > diagnosticEventsMax {
 				m.diagnostic.events = m.diagnostic.events[len(m.diagnostic.events)-diagnosticEventsMax:]
 			}
 			m = m.rebuildDiagnosticLines()
-			var refresh tea.Cmd
-			switch msg.Event.Action {
+			// Health events carry the result, e.g. "health_status: healthy".
+			action, _, _ := strings.Cut(msg.Event.Action, ":")
+			switch action {
 			case "start", "die", "restart", "oom", "health_status":
-				refresh = m.client.InspectContainer(m.diagnostic.containerID)
-			}
-			if refresh != nil {
-				return m, tea.Batch(msg.Next, refresh)
+				inspectCmd = m.client.InspectContainer(m.diagnostic.containerID)
 			}
 		}
 		var debounceCmd tea.Cmd
@@ -417,7 +418,7 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.events.scroll.offset = max(0, len(m.events.events)-(m.eventsPanelHeight()-2))
 			}
 		}
-		return m, tea.Batch(msg.Next, debounceCmd)
+		return m, tea.Batch(msg.Next, inspectCmd, debounceCmd)
 
 	case autoRefreshMsg:
 		m.pendingRefresh = false

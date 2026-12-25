@@ -206,6 +206,25 @@ func TestDiagnosticPanel_LiveEventAppends(t *testing.T) {
 	}
 }
 
+func TestDiagnosticPanel_LiveEventMatchesFullContainerID(t *testing.T) {
+	const shortID = "0123456789ab"
+	app := newWithClient(newStubClient(), "test")
+	app.diagnostic.visible = true
+	app.diagnostic.containerID = shortID
+	app.fetch.loading = false
+
+	ev := docker.Event{Type: "container", Action: "die", Actor: docker.EventActor{ID: shortID + strings.Repeat("c", 52)}}
+	next, _ := app.Update(docker.EventLineMsg{Event: ev, Gen: app.bgEventsGen})
+	got := next.(App)
+
+	if len(got.diagnostic.events) != 1 {
+		t.Errorf("want live event appended, got %d events", len(got.diagnostic.events))
+	}
+	if !got.pendingRefresh {
+		t.Error("want container list refresh scheduled as well")
+	}
+}
+
 func TestDiagnosticPanel_LiveEventOtherContainerIgnored(t *testing.T) {
 	stub := newStubClient()
 	app := newWithClient(stub, "test")
@@ -291,7 +310,7 @@ func TestDiagnosticPanel_LifecycleEventRefiresInspect(t *testing.T) {
 		{"die", true},
 		{"restart", true},
 		{"oom", true},
-		{"health_status", true},
+		{"health_status: unhealthy", true},
 		{"pause", false},
 		{"create", false},
 	}
