@@ -88,8 +88,30 @@ type logsRow struct {
 
 func (m App) logsViewHeight() int { return m.logsPanelHeight() - 2 }
 
-func (m App) logsRows() []logsRow {
-	lines := m.logsFiltered()
+func (m App) logsRows() []logsRow { return m.layoutLogs(m.logsFiltered()) }
+
+func (m App) logsRowCount() int {
+	if m.logs.wrap {
+		return len(m.logsRows())
+	}
+	return len(m.logsFiltered())
+}
+
+// logsVisibleRows returns the rows in the current viewport. Without wrapping,
+// a line is exactly one row, so only the visible lines have to be laid out.
+func (m App) logsVisibleRows() []logsRow {
+	if m.logs.wrap {
+		return visible(m.logsRows(), m.logs.scroll.offset, m.logsViewHeight())
+	}
+	return m.layoutLogs(visible(m.logsFiltered(), m.logs.scroll.offset, m.logsViewHeight()))
+}
+
+func visible[T any](items []T, offset, height int) []T {
+	start := min(offset, len(items))
+	return items[start:min(start+height, len(items))]
+}
+
+func (m App) layoutLogs(lines []string) []logsRow {
 	width := m.width - logsIndent
 	rows := make([]logsRow, 0, len(lines))
 	for _, line := range lines {
@@ -126,7 +148,7 @@ func (m App) logsRows() []logsRow {
 }
 
 func (m App) logsScrollToBottom() App {
-	m.logs.scroll.offset = max(0, len(m.logsRows())-m.logsViewHeight())
+	m.logs.scroll.offset = max(0, m.logsRowCount()-m.logsViewHeight())
 	return m
 }
 
@@ -141,7 +163,7 @@ func (m App) logsClampScroll() App {
 	if m.logs.scroll.autoScroll {
 		return m.logsScrollToBottom()
 	}
-	m.logs.scroll.offset = min(m.logs.scroll.offset, max(0, len(m.logsRows())-m.logsViewHeight()))
+	m.logs.scroll.offset = min(m.logs.scroll.offset, max(0, m.logsRowCount()-m.logsViewHeight()))
 	return m
 }
 
@@ -175,7 +197,7 @@ func (m App) handleLogsKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.logs.wrap = !m.logs.wrap
 		m = m.logsClampScroll()
 	default:
-		m.logs.scroll, _ = m.logs.scroll.handleKey(msg, len(m.logsRows()), m.logsViewHeight())
+		m.logs.scroll, _ = m.logs.scroll.handleKey(msg, m.logsRowCount(), m.logsViewHeight())
 	}
 	return m, nil
 }
@@ -275,14 +297,12 @@ func (m App) renderLogsPanel() string {
 		}
 		searchLabel += "]"
 	}
-	rows := m.logsRows()
+	rows := m.logsVisibleRows()
 	query := m.logs.searchQuery
 	return m.renderPanel(" Logs: "+m.logs.container+composeLabel+logsModeLabel+searchLabel, func(b *strings.Builder) {
 		maxLines := m.logsViewHeight()
-		start := min(m.logs.scroll.offset, len(rows))
-		end := min(start+maxLines, len(rows))
 		pad := strings.Repeat(" ", logsIndent)
-		for _, row := range rows[start:end] {
+		for _, row := range rows {
 			switch {
 			case row.ts != "":
 				b.WriteString(logsTimestampStyle.Render(pad+row.ts) + " " + highlightMatches(row.text, query))
@@ -291,6 +311,6 @@ func (m App) renderLogsPanel() string {
 			}
 			b.WriteString("\n")
 		}
-		panelPad(b, end-start, maxLines)
+		panelPad(b, len(rows), maxLines)
 	})
 }
