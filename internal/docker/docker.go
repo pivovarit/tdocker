@@ -52,10 +52,11 @@ func (l *Labels) UnmarshalJSON(data []byte) error {
 }
 
 const (
-	StateRunning   = "running"
-	StatePaused    = "paused"
-	StateCollapsed = "collapsed"
-	StateDetail    = "detail"
+	StateRunning    = "running"
+	StatePaused     = "paused"
+	StateRestarting = "restarting"
+	StateCollapsed  = "collapsed"
+	StateDetail     = "detail"
 )
 
 type Container struct {
@@ -77,6 +78,15 @@ func (c Container) ComposeProject() string {
 
 func (c Container) ComposeService() string {
 	return c.Labels["com.docker.compose.service"]
+}
+
+// IsActive reports whether the container can be stopped or restarted.
+func (c Container) IsActive() bool {
+	switch c.State {
+	case StateRunning, StatePaused, StateRestarting:
+		return true
+	}
+	return false
 }
 
 type LifecycleMsg interface {
