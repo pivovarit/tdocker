@@ -76,6 +76,8 @@ type renameState struct {
 
 type App struct {
 	ctx            context.Context
+	bgCtx          context.Context
+	bgCancel       context.CancelFunc
 	client         docker.Client
 	table          table.Model
 	containers     []docker.Container
@@ -121,11 +123,21 @@ type App struct {
 func New(ctx context.Context, version string) App {
 	m := newWithClient(docker.CLI{}, version)
 	m.ctx = ctx
+	return m.resetBgContext()
+}
+
+// resetBgContext stops the background stats and events streams, and provides
+// a fresh context for the next ones.
+func (m App) resetBgContext() App {
+	if m.bgCancel != nil {
+		m.bgCancel()
+	}
+	m.bgCtx, m.bgCancel = context.WithCancel(m.ctx)
 	return m
 }
 
 func newWithClient(c docker.Client, version string) App {
-	return App{
+	m := App{
 		ctx:                context.Background(),
 		client:             c,
 		version:            version,
@@ -144,14 +156,15 @@ func newWithClient(c docker.Client, version string) App {
 		events:      eventsState{scroll: scrollState{autoScroll: true}},
 		bgEventsGen: 1,
 	}
+	return m.resetBgContext()
 }
 
 func (m App) Init() tea.Cmd {
 	return tea.Batch(
 		m.client.FetchContainers(m.showAll),
-		m.client.StartAllStats(m.ctx, m.bgStatsGen),
+		m.client.StartAllStats(m.bgCtx, m.bgStatsGen),
 		m.client.FetchContexts(),
-		m.client.StartEvents(m.ctx, m.bgEventsGen),
+		m.client.StartEvents(m.bgCtx, m.bgEventsGen),
 		m.client.SupportsGrep(),
 		fetchTimerCmd(),
 		fetchSlowCmd(m.fetch.gen),
