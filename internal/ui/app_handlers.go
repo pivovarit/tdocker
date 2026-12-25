@@ -147,7 +147,7 @@ func (m App) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			if c.State == docker.StateCollapsed {
 				proj := c.ComposeProject()
 				action := "compose-start"
-				if m.projectHasRunning(proj) {
+				if m.projectIsActive(proj) {
 					action = "compose-stop"
 				}
 				m.op = operationState{kind: OpConfirming, id: proj, name: c.Names, action: action}
@@ -155,7 +155,7 @@ func (m App) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			}
 			if c.ID != "" {
 				action := "start"
-				if c.State == docker.StateRunning {
+				if c.IsActive() {
 					action = "stop"
 				}
 				m.op = operationState{kind: OpConfirming, id: c.ID, name: c.Names, action: action}
@@ -167,7 +167,7 @@ func (m App) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			if c.State == docker.StateCollapsed {
 				proj := c.ComposeProject()
 				action := "compose-start"
-				if m.projectHasRunning(proj) {
+				if m.projectIsActive(proj) {
 					action = "compose-restart"
 				}
 				m.op = operationState{kind: OpConfirming, id: proj, name: c.Names, action: action}
@@ -175,7 +175,7 @@ func (m App) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			}
 			if c.ID != "" {
 				action := "start"
-				if c.State == docker.StateRunning {
+				if c.IsActive() {
 					action = "restart"
 				}
 				m.op = operationState{kind: OpConfirming, id: c.ID, name: c.Names, action: action}
