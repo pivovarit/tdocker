@@ -246,9 +246,9 @@ func (m App) selectedContainerFrom(filtered []docker.Container) (docker.Containe
 	return docker.Container{}, false
 }
 
-func (m App) projectHasRunning(project string) bool {
+func (m App) projectIsActive(project string) bool {
 	for _, c := range m.containers {
-		if c.ComposeProject() == project && c.State == docker.StateRunning {
+		if c.ComposeProject() == project && c.IsActive() {
 			return true
 		}
 	}

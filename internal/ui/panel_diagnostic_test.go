@@ -445,3 +445,33 @@ func TestDiagnosticPanel_ContextSwitchClosesPanel(t *testing.T) {
 		t.Error("diagnostic panel should close on context switch")
 	}
 }
+
+func TestDiagnosticPanel_RefreshWhileScrolledDownClampsOffset(t *testing.T) {
+	m := newWithClient(newStubClient(), "test")
+	m.width, m.height = 120, 40
+	m.diagnostic.visible = true
+	m.diagnostic.containerID = "abc"
+	m.diagnostic.data = &docker.InspectData{}
+	for range 50 {
+		m.diagnostic.logs = append(m.diagnostic.logs, "line")
+	}
+	m = m.rebuildDiagnosticLines()
+
+	press := func(msg tea.KeyPressMsg) {
+		next, _ := m.Update(msg)
+		m = next.(App)
+	}
+	press(tea.KeyPressMsg{Code: tea.KeyEnd})
+	press(tea.KeyPressMsg{Code: 'r', Text: "r"})
+
+	next, _ := m.Update(docker.InspectMsg{Data: &docker.InspectData{}})
+	m = next.(App)
+
+	maxOffset := max(0, len(m.diagnostic.lines)-(m.diagnosticPanelHeight()-2))
+	if m.diagnostic.scroll.offset > maxOffset {
+		t.Fatalf("want offset <= %d after content shrank, got %d", maxOffset, m.diagnostic.scroll.offset)
+	}
+	if out := m.renderDiagnosticPanel(); !strings.Contains(out, "Status") {
+		t.Errorf("want refreshed content rendered, got:\n%s", out)
+	}
+}

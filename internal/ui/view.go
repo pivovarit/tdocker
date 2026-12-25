@@ -197,7 +197,7 @@ func (m App) View() tea.View {
 				if containerIdx != cursor {
 					switch filtered[containerIdx].State {
 					case docker.StateCollapsed:
-						if proj := filtered[containerIdx].ComposeProject(); proj != "" && !m.projectHasRunning(proj) {
+						if proj := filtered[containerIdx].ComposeProject(); proj != "" && !m.projectIsActive(proj) {
 							lines[i] = stoppedRowStyle.Render(strings.ReplaceAll(line, "\x1b[39m", "\x1b[38;2;82;82;91m"))
 						} else {
 							lines[i] = collapsedRowStyle.Render(strings.ReplaceAll(line, "\x1b[39m", "\x1b[38;2;100;116;139m"))
@@ -285,7 +285,7 @@ func (m App) helpBar(filtered []docker.Container) string {
 			return helpBarDetail(m.copiedName)
 		}
 		if ok && c.State == docker.StateCollapsed {
-			return helpBarCollapsed(m.projectHasRunning(c.ComposeProject()))
+			return helpBarCollapsed(m.projectIsActive(c.ComposeProject()))
 		}
 		canCollapse := ok && c.ComposeProject() != ""
 		return helpBarDefault(m.warnMsg, m.copiedName, m.filterQuery, canCollapse)
