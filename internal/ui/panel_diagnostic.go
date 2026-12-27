@@ -276,6 +276,7 @@ func (m App) refreshDiagnostic() (tea.Model, tea.Cmd) {
 	m.diagnostic.logsGen++
 	m.diagnostic.logs = nil
 	m.diagnostic.events = nil
+	m.diagnostic.err = nil
 	m.diagnostic.loading = true
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.diagnostic.logsCancel = cancel
