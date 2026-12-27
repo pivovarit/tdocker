@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
+	"github.com/pivovarit/tdocker/internal/docker"
 )
 
 func logsWrapModel(lines []string, width int) App {
@@ -119,5 +121,50 @@ func TestLogs_ToggleWrap_ClampsOffset(t *testing.T) {
 	got := update(m, runeKey("w"))
 	if got.logs.scroll.offset != 0 {
 		t.Errorf("want offset clamped to 0 after disabling wrap, got %d", got.logs.scroll.offset)
+	}
+}
+
+func TestLogs_NoWrap_CostIndependentOfBufferSize(t *testing.T) {
+	allocs := func(buffered int, f func(App)) float64 {
+		lines := make([]string, buffered)
+		for i := range lines {
+			lines[i] = strings.Repeat("x", 120)
+		}
+		m := logsWrapModel(lines, 80)
+		m.logs.scroll.autoScroll = true
+		m = m.logsScrollToBottom()
+		return testing.AllocsPerRun(5, func() { f(m) })
+	}
+	for name, f := range map[string]func(App){
+		"append": func(m App) { m.Update(docker.LogsLineMsg{Line: "new", Gen: m.logs.gen}) },
+		"render": func(m App) { m.renderLogsPanel() },
+	} {
+		small, large := allocs(100, f), allocs(10_000, f)
+		if large > 2*small+10 {
+			t.Errorf("%s: want allocations independent of buffer size, got %.0f for 100 lines and %.0f for 10000", name, small, large)
+		}
+	}
+}
+
+func TestRenderLogsPanel_NoWrap_ShowsOnlyMatchesInScrolledWindow(t *testing.T) {
+	var lines []string
+	for i := range 200 {
+		lines = append(lines, fmt.Sprintf("match-%03d", i), fmt.Sprintf("other-%03d", i))
+	}
+	m := logsWrapModel(lines, 80)
+	m.logs.searchQuery = "match"
+	m.logs.scroll.offset = 50
+
+	out := ansi.Strip(m.renderLogsPanel())
+	last := 50 + m.logsViewHeight() - 1
+	for _, want := range []string{"match-050", fmt.Sprintf("match-%03d", last)} {
+		if !strings.Contains(out, want) {
+			t.Errorf("want %q visible, got:\n%s", want, out)
+		}
+	}
+	for _, unwanted := range []string{"match-049", fmt.Sprintf("match-%03d", last+1), "other-"} {
+		if strings.Contains(out, unwanted) {
+			t.Errorf("want %q not visible, got:\n%s", unwanted, out)
+		}
 	}
 }
