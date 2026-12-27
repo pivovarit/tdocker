@@ -99,6 +99,8 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			switch {
 			case m.rename.active:
 				return m.handleRenameKey(msg)
+			case m.filtering:
+				return m.handleFilterKey(msg)
 			case m.helpVisible:
 				m.helpVisible = false
 				return m, nil

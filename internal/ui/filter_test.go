@@ -215,3 +215,21 @@ func TestUpdate_EscInNormalModeNoopWhenEmpty(t *testing.T) {
 		t.Errorf("want empty query, got %q", got)
 	}
 }
+
+func TestUpdate_FilteringAcceptsQ(t *testing.T) {
+	m := modelWithSorted(filterContainers)
+	m.filtering = true
+	for _, r := range "rabbitmq" {
+		next, cmd := m.Update(runeKey(string(r)))
+		if cmd != nil {
+			t.Fatalf("typing %q while filtering should not trigger a command", r)
+		}
+		m = next.(App)
+	}
+	if m.filterQuery != "rabbitmq" {
+		t.Errorf("want filterQuery=%q, got %q", "rabbitmq", m.filterQuery)
+	}
+	if !m.filtering {
+		t.Error("typing q should not leave filter mode")
+	}
+}
