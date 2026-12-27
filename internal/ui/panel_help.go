@@ -34,6 +34,7 @@ func (m App) renderHelpOverlay() string {
 		{"Panels", []entry{
 			{"l", "logs"},
 			{"/", "search logs"},
+			{"← / →", "scroll logs sideways"},
 			{"i", "inspect"},
 			{"I", "diagnose (state + events + logs + diagnosis)"},
 			{"t", "stats"},
