@@ -247,6 +247,19 @@ type diagnosticState struct {
 	scroll      scrollState
 }
 
+const diagnosticEventsMax = 200
+
+// appendDiagnosticEvents keeps the most recent events, without the exec_*
+// ones: every healthcheck run emits three, which would push out the rest.
+func appendDiagnosticEvents(events []docker.Event, added ...docker.Event) []docker.Event {
+	for _, ev := range added {
+		if !strings.HasPrefix(ev.Action, "exec_") {
+			events = append(events, ev)
+		}
+	}
+	return events[max(0, len(events)-diagnosticEventsMax):]
+}
+
 func (m App) closeDiagnostic() App {
 	if m.diagnostic.logsCancel != nil {
 		m.diagnostic.logsCancel()
