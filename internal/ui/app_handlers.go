@@ -29,9 +29,9 @@ func (m App) handleConfirmKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case 'y', 'Y':
 		if entry, ok := confirmActions[m.op.action]; ok {
 			m.err = nil
-			m.op.gen++
+			m.opGen++
 			m.op.kind = entry.op
-			return m, tea.Batch(entry.execFn(m.client, m.op.id), opDisplayCmd(m.op.gen), opSlowCmd(m.op.gen))
+			return m, tea.Batch(entry.execFn(m.client, m.op.id), opDisplayCmd(m.opGen), opSlowCmd(m.opGen))
 		}
 	case 'n', 'N', tea.KeyEsc:
 		m.op = operationState{}
@@ -74,9 +74,9 @@ func (m App) handleRenameKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		id := m.rename.id
 		m.rename = renameState{}
-		m.op.gen++
+		m.opGen++
 		m.op.kind = OpRenaming
-		return m, tea.Batch(m.client.RenameContainer(id, newName), opDisplayCmd(m.op.gen), opSlowCmd(m.op.gen))
+		return m, tea.Batch(m.client.RenameContainer(id, newName), opDisplayCmd(m.opGen), opSlowCmd(m.opGen))
 	case tea.KeyBackspace, tea.KeyDelete:
 		if len(m.rename.input) > 0 {
 			m.rename.input = trimLastRune(m.rename.input)
@@ -193,8 +193,8 @@ func (m App) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case keyPause:
 		if c, ok := m.selectedContainer(); ok && c.ID != "" {
-			m.op.gen++
-			gen := m.op.gen
+			m.opGen++
+			gen := m.opGen
 			if c.State == docker.StateRunning {
 				m.op.kind = OpPausing
 				return m, tea.Batch(m.client.PauseContainer(c.ID), opDisplayCmd(gen), opSlowCmd(gen))
