@@ -288,3 +288,21 @@ func TestUpdate_ActiveStatesOfferStopAndRestart(t *testing.T) {
 		}
 	}
 }
+
+func TestUpdate_QAtConfirmPromptCancels(t *testing.T) {
+	for _, filter := range []string{"", "web"} {
+		m := confirming("stop", runningContainer)
+		m.filterQuery = filter
+		next, cmd := m.Update(runeKey("q"))
+		got := next.(App)
+		if cmd != nil {
+			t.Errorf("filter %q: want the app to keep running", filter)
+		}
+		if got.op.kind != OpNone {
+			t.Errorf("filter %q: want the prompt cancelled, got op %v", filter, got.op.kind)
+		}
+		if got.filterQuery != filter {
+			t.Errorf("filter %q: want the filter kept, got %q", filter, got.filterQuery)
+		}
+	}
+}
