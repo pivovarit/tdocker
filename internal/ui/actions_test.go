@@ -220,7 +220,7 @@ func TestUpdate_StopMsgErrorSetsErr(t *testing.T) {
 func TestUpdate_ExecDoneMsgWithErrorSetsErr(t *testing.T) {
 	m := modelWithSorted([]docker.Container{runningContainer})
 	got, cmd := m.Update(docker.ExecDoneMsg{Err: errors.New("shell not found")})
-	if got.(App).err == nil {
+	if got.(App).shownErr() == nil {
 		t.Error("want err surfaced in app")
 	}
 	if got.(App).fetch.loading {

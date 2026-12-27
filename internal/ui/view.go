@@ -123,10 +123,11 @@ func (m App) View() tea.View {
 				keyStyle.Render("q") + " to quit or keep waiting."))
 		}
 
-	case m.err != nil:
-		b.WriteString(errorStyle.Render("  Error: " + m.err.Error()))
+	case m.shownErr() != nil:
+		err := m.shownErr()
+		b.WriteString(errorStyle.Render("  Error: " + err.Error()))
 		b.WriteString("\n")
-		if hint := errorHintFor(m.err); hint != "" {
+		if hint := errorHintFor(err); hint != "" {
 			b.WriteString(helpStyle.Render("  " + hint))
 			b.WriteString("\n")
 		}
