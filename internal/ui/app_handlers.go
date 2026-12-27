@@ -184,7 +184,7 @@ func (m App) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case keyDelete:
 		if c, ok := m.selectedContainer(); ok && c.ID != "" {
-			if c.State == docker.StateRunning {
+			if c.IsActive() {
 				m.warnMsg = "stop the container before deleting"
 				return m, nil
 			}

@@ -63,6 +63,20 @@ func TestUpdate_DKeyOnRunningDoesNothing(t *testing.T) {
 	}
 }
 
+func TestUpdate_DKeyOnPausedOrRestartingWarns(t *testing.T) {
+	for _, state := range []string{docker.StatePaused, docker.StateRestarting} {
+		c := runningContainer
+		c.State = state
+		got := update(modelWithSorted([]docker.Container{c}), runeKey("D"))
+		if got.op.kind == OpConfirming {
+			t.Errorf("%s: want no delete prompt", state)
+		}
+		if got.warnMsg == "" {
+			t.Errorf("%s: want a warning", state)
+		}
+	}
+}
+
 func TestUpdate_ConfirmYSetsStoppingFlag(t *testing.T) {
 	m := confirming("stop", runningContainer)
 	got := update(m, runeKey("y"))
