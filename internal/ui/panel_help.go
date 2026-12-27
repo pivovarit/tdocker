@@ -17,6 +17,7 @@ func (m App) renderHelpOverlay() string {
 		{"Navigation", []entry{
 			{"↑ / k", "move up"},
 			{"↓ / j", "move down"},
+			{"pgup / pgdn", "page up / down"},
 			{"g", "jump to top"},
 			{"G", "jump to bottom"},
 			{"← / →", "collapse / expand group"},

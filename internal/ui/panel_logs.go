@@ -236,7 +236,7 @@ func (m App) handleLogsSearchKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.logs.searchQuery = trimLastRune(m.logs.searchQuery)
 		}
 		m.logs.scroll = scrollState{}
-	case tea.KeyUp, tea.KeyDown, tea.KeyHome, tea.KeyEnd:
+	case tea.KeyUp, tea.KeyDown, tea.KeyPgUp, tea.KeyPgDown, tea.KeyHome, tea.KeyEnd:
 		m = m.confirmLogsSearch()
 		return m.handleLogsKey(msg)
 	default:

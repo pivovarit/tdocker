@@ -81,6 +81,7 @@ Clipboard integration is supported on macOS (`pbcopy`), Windows (`clip`), Linux/
 | Key | Action |
 |-----|--------|
 | `↑` / `↓` / `j` / `k` | Navigate |
+| `PgUp` / `PgDn` | Page up / down |
 | `g` / `G` | Jump to top / bottom |
 | `→` / `←` | Expand inline details / collapse |
 | `/` | Filter containers |
