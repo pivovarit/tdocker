@@ -125,6 +125,9 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case m.ctxPicker.visible:
 				m.ctxPicker = ctxPickerState{}
 				return m, nil
+			case m.op.kind == OpConfirming:
+				m.op = operationState{}
+				return m, nil
 			case m.filterQuery != "":
 				m.filterQuery = ""
 				m = m.rebuildTable("")
