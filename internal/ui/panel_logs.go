@@ -24,6 +24,7 @@ type logsState struct {
 	searchQuery    string
 	timestamps     bool
 	wrap           bool
+	xOffset        int
 	grepMode       bool
 	isCompose      bool
 	composeProject string
@@ -79,7 +80,10 @@ func (m App) logsFiltered() []string {
 	return out
 }
 
-const logsIndent = 2
+const (
+	logsIndent     = 2
+	logsScrollStep = 10
+)
 
 type logsRow struct {
 	ts     string
@@ -112,30 +116,47 @@ func visible[T any](items []T, offset, height int) []T {
 	return items[start:min(start+height, len(items))]
 }
 
+// splitLogLine separates the timestamp, if shown, from the text of a line, and
+// returns the width left for the text.
+func (m App) splitLogLine(line string) (ts, text string, avail int) {
+	// Tabs have no width of their own, and are rendered as 4 spaces.
+	text = strings.ReplaceAll(line, "\t", "    ")
+	avail = m.width - logsIndent
+	if m.logs.timestamps {
+		if t, rest, ok := strings.Cut(text, " "); ok && t != "" {
+			return t, rest, avail - ansi.StringWidth(t) - 1
+		}
+	}
+	return "", text, avail
+}
+
+// logsMaxXOffset is the offset at which the longest visible line ends at the
+// right edge.
+func (m App) logsMaxXOffset() int {
+	maxOffset := 0
+	for _, line := range visible(m.logsFiltered(), m.logs.scroll.offset, m.logsViewHeight()) {
+		_, text, avail := m.splitLogLine(line)
+		maxOffset = max(maxOffset, ansi.StringWidth(text)-avail)
+	}
+	return maxOffset
+}
+
 func (m App) layoutLogs(lines []string) []logsRow {
-	width := m.width - logsIndent
 	rows := make([]logsRow, 0, len(lines))
 	for _, line := range lines {
-		ts, text := "", line
-		if m.logs.timestamps {
-			if t, rest, ok := strings.Cut(line, " "); ok {
-				ts, text = t, rest
-			}
-		}
-		prefix := 0
-		if ts != "" {
-			prefix = ansi.StringWidth(ts) + 1
-		}
-		avail := width - prefix
-		if width <= 0 || avail <= 0 {
+		ts, text, avail := m.splitLogLine(line)
+		if avail <= 0 {
 			rows = append(rows, logsRow{ts: ts, text: text})
 			continue
 		}
 		if !m.logs.wrap {
+			if m.logs.xOffset > 0 {
+				text = ansi.TruncateLeft(text, m.logs.xOffset+1, "…")
+			}
 			rows = append(rows, logsRow{ts: ts, text: ansi.Truncate(text, avail, "…")})
 			continue
 		}
-		indent := prefix
+		indent := m.width - logsIndent - avail
 		if avail < 10 {
 			indent = 0
 		}
@@ -196,7 +217,15 @@ func (m App) handleLogsKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case 'w':
 		m.logs.wrap = !m.logs.wrap
+		m.logs.xOffset = 0
 		m = m.logsClampScroll()
+	case tea.KeyLeft:
+		m.logs.xOffset = max(0, m.logs.xOffset-logsScrollStep)
+	case tea.KeyRight:
+		if !m.logs.wrap {
+			maxOffset := max(m.logs.xOffset, m.logsMaxXOffset())
+			m.logs.xOffset = min(m.logs.xOffset+logsScrollStep, maxOffset)
+		}
 	default:
 		m.logs.scroll, _ = m.logs.scroll.handleKey(msg, m.logsRowCount(), m.logsViewHeight())
 	}

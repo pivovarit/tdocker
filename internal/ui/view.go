@@ -332,7 +332,7 @@ func helpBarLogs(searchQuery string, grepMode, grepSupported bool) string {
 		searchHint = keyStyle.Render("["+searchQuery+"]") + " · " + grepHint + keyStyle.Render("esc") + " clear · "
 	}
 	return helpStyle.Render(
-		"  ↑/↓ scroll · " +
+		"  ↑/↓/←/→ scroll · " +
 			keyStyle.Render("g") + " top · " +
 			keyStyle.Render("G") + " bottom · " +
 			searchHint +
