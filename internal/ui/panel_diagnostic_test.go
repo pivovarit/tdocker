@@ -523,3 +523,33 @@ func TestDiagnosticPanel_RefreshWhileScrolledDownClampsOffset(t *testing.T) {
 		t.Errorf("want refreshed content rendered, got:\n%s", out)
 	}
 }
+
+func TestDiagnosticPanel_RefreshRecoversFromError(t *testing.T) {
+	app := newWithClient(newStubClient(), "test")
+	app.width, app.height = 120, 40
+	app.diagnostic.visible = true
+	app.diagnostic.containerID = "abc"
+	app = update(app, docker.InspectMsg{Err: errSentinel("inspect failed")})
+	if !strings.Contains(app.renderDiagnosticPanel(), "inspect failed") {
+		t.Fatal("want the error shown")
+	}
+
+	app = update(app, runeKey("r"))
+	if out := app.renderDiagnosticPanel(); !strings.Contains(out, "Loading") {
+		t.Errorf("want loading state during refresh, got %q", out)
+	}
+	app = update(app, docker.InspectMsg{Data: &docker.InspectData{}})
+	if out := app.renderDiagnosticPanel(); strings.Contains(out, "inspect failed") {
+		t.Errorf("want the error gone after a successful refresh, got %q", out)
+	}
+}
+
+func TestDiagnosticPanel_LaterInspectClearsError(t *testing.T) {
+	app := newWithClient(newStubClient(), "test")
+	app.diagnostic.visible = true
+	app = update(app, docker.InspectMsg{Err: errSentinel("inspect failed")})
+	app = update(app, docker.InspectMsg{Data: &docker.InspectData{}})
+	if app.diagnostic.err != nil {
+		t.Errorf("want the error cleared, got %v", app.diagnostic.err)
+	}
+}

@@ -305,6 +305,7 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.diagnostic.loading = false
 				return m, nil
 			}
+			m.diagnostic.err = nil
 			m.diagnostic.data = msg.Data
 			m.diagnostic.loading = false
 			m = m.rebuildDiagnosticLines()
