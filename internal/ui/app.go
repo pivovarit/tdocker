@@ -87,6 +87,7 @@ type App struct {
 	filtering      bool
 	filterQuery    string
 	err            error
+	passingErr     error // cleared by the next successful fetch
 	width          int
 	height         int
 
@@ -240,6 +241,21 @@ func (m App) logsPanelHeight() int       { return max(5, m.height-tableChrome) }
 func (m App) inspectPanelHeight() int    { return max(5, m.height-tableChrome) }
 func (m App) diagnosticPanelHeight() int { return max(5, m.height-tableChrome) }
 func (m App) eventsPanelHeight() int     { return max(5, min(12, m.height/3)) }
+
+// shownErr returns the error to display. m.err stays until it's dismissed or a
+// new action starts.
+func (m App) shownErr() error {
+	if m.err != nil {
+		return m.err
+	}
+	return m.passingErr
+}
+
+func (m App) clearErr() App {
+	m.err = nil
+	m.passingErr = nil
+	return m
+}
 
 func (m App) currentSelectedID() string {
 	if c, ok := m.selectedContainer(); ok {

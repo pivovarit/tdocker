@@ -105,6 +105,8 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			case m.logs.searching:
 				return m.handleLogsKey(msg)
+			case m.shownErr() != nil:
+				return m.clearErr(), nil
 			case m.logs.visible && m.logs.searchQuery != "":
 				return m.clearLogsSearch()
 			case m.logs.visible:
@@ -131,9 +133,6 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case m.filterQuery != "":
 				m.filterQuery = ""
 				m = m.rebuildTable("")
-				return m, nil
-			case m.err != nil:
-				m.err = nil
 				return m, nil
 			default:
 				return m, tea.Quit
@@ -216,12 +215,12 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.fetch.loading = false
 		m.fetch.visible = false
 		m.fetch.slow = false
-		m.err = nil
+		m.passingErr = nil
 		m = m.rebuildTable(selectedID)
 		return m, nil
 
 	case docker.ErrMsg:
-		m.err = msg.Err
+		m.passingErr = msg.Err
 		m.fetch.loading = false
 		m.fetch.visible = false
 		m.fetch.slow = false
@@ -362,10 +361,11 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case docker.ExecDoneMsg:
 		if msg.Err != nil {
-			m.err = msg.Err
+			// Usually just the exit status of the last command in the shell.
+			m.passingErr = msg.Err
 			return m, nil
 		}
-		return m.startFetch()
+		return m.clearErr().startFetch()
 
 	case docker.ContextsMsg:
 		m.ctxPicker.contexts = []docker.Context(msg)

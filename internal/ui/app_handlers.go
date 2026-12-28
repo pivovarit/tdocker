@@ -28,7 +28,7 @@ func (m App) handleConfirmKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.Code {
 	case 'y', 'Y':
 		if entry, ok := confirmActions[m.op.action]; ok {
-			m.err = nil
+			m = m.clearErr()
 			m.opGen++
 			m.op.kind = entry.op
 			return m, tea.Batch(entry.execFn(m.client, m.op.id), opDisplayCmd(m.opGen), opSlowCmd(m.opGen))
@@ -76,6 +76,7 @@ func (m App) handleRenameKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.rename = renameState{}
 		m.opGen++
 		m.op.kind = OpRenaming
+		m = m.clearErr()
 		return m, tea.Batch(m.client.RenameContainer(id, newName), opDisplayCmd(m.opGen), opSlowCmd(m.opGen))
 	case tea.KeyBackspace, tea.KeyDelete:
 		if len(m.rename.input) > 0 {
@@ -92,12 +93,10 @@ func (m App) handleRenameKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 func (m App) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.Text {
 	case keyRefresh:
-		m.err = nil
-		return m.startFetch()
+		return m.clearErr().startFetch()
 	case keyToggleAll:
 		m.showAll = !m.showAll
-		m.err = nil
-		return m.startFetch()
+		return m.clearErr().startFetch()
 	case keyFilter:
 		m.filtering = true
 		return m, nil
@@ -197,9 +196,11 @@ func (m App) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			gen := m.opGen
 			if c.State == docker.StateRunning {
 				m.op.kind = OpPausing
+				m = m.clearErr()
 				return m, tea.Batch(m.client.PauseContainer(c.ID), opDisplayCmd(gen), opSlowCmd(gen))
 			} else if c.State == docker.StatePaused {
 				m.op.kind = OpUnpausing
+				m = m.clearErr()
 				return m, tea.Batch(m.client.UnpauseContainer(c.ID), opDisplayCmd(gen), opSlowCmd(gen))
 			}
 		}
