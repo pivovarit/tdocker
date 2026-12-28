@@ -72,7 +72,7 @@ func (m App) logsFiltered() []string {
 	q := strings.ToLower(m.logs.searchQuery)
 	out := make([]string, 0, len(m.logs.lines))
 	for _, line := range m.logs.lines {
-		if strings.Contains(strings.ToLower(line), q) {
+		if strings.Contains(strings.ToLower(stripEscapes(line)), q) {
 			out = append(out, line)
 		}
 	}
@@ -248,6 +248,28 @@ func (m App) handleLogsSearchKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+var escapeRe = regexp.MustCompile(`\x1b\[[0-?]*[ -/]*[@-~]`)
+
+func stripEscapes(s string) string {
+	if !strings.Contains(s, "\x1b") {
+		return s
+	}
+	return escapeRe.ReplaceAllString(s, "")
+}
+
+// textOffsets returns the offset in s of every byte of stripEscapes(s).
+func textOffsets(s string) []int {
+	offsets := make([]int, 0, len(s))
+	pos := 0
+	for _, esc := range append(escapeRe.FindAllStringIndex(s, -1), []int{len(s), len(s)}) {
+		for ; pos < esc[0]; pos++ {
+			offsets = append(offsets, pos)
+		}
+		pos = esc[1]
+	}
+	return offsets
+}
+
 func highlightMatches(s, query string) string {
 	if query == "" {
 		return logsLineStyle.Render(s)
@@ -258,16 +280,22 @@ func highlightMatches(s, query string) string {
 	if err != nil {
 		return logsLineStyle.Render(s)
 	}
+	text := stripEscapes(s)
+	offsets := textOffsets(s)
 	var b strings.Builder
 	pos := 0
-	for _, match := range re.FindAllStringIndex(s, -1) {
-		if match[0] > pos {
-			b.WriteString(logsLineStyle.Render(s[pos:match[0]]))
+	colour := ""
+	for _, match := range re.FindAllStringIndex(text, -1) {
+		start, end := offsets[match[0]], offsets[match[1]-1]+1
+		if start > pos {
+			b.WriteString(logsLineStyle.Render(colour + s[pos:start]))
 		}
-		b.WriteString(logsHighlightStyle.Render(s[match[0]:match[1]]))
-		pos = match[1]
+		b.WriteString(logsHighlightStyle.Render(text[match[0]:match[1]]))
+		// The highlight resets the line's own colours, so set them again.
+		colour = strings.Join(escapeRe.FindAllString(s[:end], -1), "")
+		pos = end
 	}
-	b.WriteString(logsLineStyle.Render(s[pos:]))
+	b.WriteString(logsLineStyle.Render(colour + s[pos:]))
 	return b.String()
 }
 
